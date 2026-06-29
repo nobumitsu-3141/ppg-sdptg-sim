@@ -1,0 +1,16 @@
+{
+  "name": "PPG / SDPTG 形態シミュレータ",
+  "short_name": "PPG/SDPTG",
+  "description": "SpO₂生波形(PPG)と二次微分波形(SDPTG/加速度脈波)の形態が、前負荷・心収縮力・弾性動脈スティフネス・末梢血管トーヌスでどう変化するかを可視化する教育用シミュレータ。指標解説・参考文献つき。完全オフライン対応。",
+  "lang": "ja",
+  "start_url": ".",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f3ee",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

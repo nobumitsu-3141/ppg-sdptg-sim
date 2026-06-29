@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PPG / SDPTG 形態シミュレータ — 4血行動態パラメータ + 指標解説</title>
+<meta name="description" content="SpO₂生波形(PPG)と二次微分波形(SDPTG/加速度脈波)の形態が、前負荷・心収縮力・弾性動脈スティフネス・末梢血管トーヌスでどう変化するかを可視化する教育用シミュレータ。完全オフライン対応PWA。">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PPG/SDPTG">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f5f3ee; --ink:#15252a; --ink-soft:#3a4d52;
+  --teal:#0f766e; --teal-deep:#0c4a45; --teal-bright:#16a394;
+  --teal-soft:#e3f1ef; --teal-line:#bcdcd7;
+  --ochre:#b45309; --ochre-soft:#fbe6d0; --ochre-line:#e7c79a;
+  --mon-bg:#08130f; --mon-grid:#13302a; --mon-grid2:#1d4339;
+  --ppg:#34d399; --d2:#fbbf24; --d1:#60a5fa;
+  --mk-sys:#f8fafc; --mk-notch:#fb923c; --mk-dia:#22d3ee; --mk-infl:#c084fc;
+  --up:#0ea5a0; --down:#c2630f; --flat:#7b8a8e;
+  --card:#ffffff; --card-line:#e4e0d6; --shadow:0 1px 3px rgba(20,40,42,.08),0 6px 24px rgba(20,40,42,.06);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Newsreader",Georgia,"Times New Roman",serif;
+  font-size:17px; line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.mono,.tag,button,input,label,.val,.unit{font-family:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mono,.val,.unit,.tip-foot,.badge,code{font-family:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+a{color:var(--teal);text-decoration:none}a:hover{text-decoration:underline}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;background:
+  radial-gradient(120% 140% at 85% -10%,rgba(22,163,148,.10),transparent 55%),
+  linear-gradient(180deg,#fbfaf7 0%,var(--paper) 100%);
+  border-bottom:1px solid var(--teal-line)}
+.hero-inner{padding:34px 0 26px;position:relative;z-index:2}
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin:0 0 10px}
+h1{font-size:clamp(26px,4.2vw,40px);line-height:1.1;margin:0 0 8px;font-weight:600;letter-spacing:-.01em}
+.sub{font-size:18px;color:var(--ink-soft);margin:0;max-width:62ch}
+.heroCanvasWrap{position:absolute;inset:0;z-index:1;opacity:.5}
+#heroCanvas{width:100%;height:100%;display:block}
+.badge{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:6px 12px;border:1px solid var(--teal-line);
+  background:rgba(255,255,255,.7);border-radius:999px;font-size:12.5px;color:var(--teal-deep)}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--teal-bright);box-shadow:0 0 0 3px rgba(22,163,148,.18)}
+.badge button{margin-left:6px}
+
+/* ---------- buttons ---------- */
+button{cursor:pointer;font-size:13px;font-weight:500;border-radius:9px;border:1px solid var(--teal-line);
+  background:#fff;color:var(--teal-deep);padding:7px 13px;transition:.15s;line-height:1.2}
+button:hover{background:var(--teal-soft);border-color:var(--teal)}
+button:active{transform:translateY(1px)}
+button.ghost{border-style:dashed;color:var(--ink-soft)}
+button.solid{background:var(--teal);color:#fff;border-color:var(--teal)}
+button.solid:hover{background:var(--teal-deep)}
+
+/* ---------- tabs ---------- */
+.tabbar{display:flex;gap:8px;margin:18px 0 4px;border-bottom:1px solid var(--card-line);flex-wrap:wrap}
+.tab{appearance:none;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;
+  padding:11px 16px;font-size:15px;font-weight:600;color:var(--ink-soft);font-family:"Space Grotesk",sans-serif;cursor:pointer;transition:.13s}
+.tab:hover{color:var(--teal-deep);background:transparent;border-color:transparent}
+.tab.active{color:var(--teal-deep);border-bottom-color:var(--teal)}
+.view{display:none}
+.view.active{display:block}
+
+/* ---------- layout ---------- */
+section{padding:30px 0}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:26px;align-items:start}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+
+.panel{background:var(--card);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--shadow)}
+.panel-h{padding:14px 18px 0;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);font-family:"Space Grotesk",sans-serif;font-weight:600}
+.panel-b{padding:14px 18px 18px}
+
+/* sliders */
+.ctl{margin:14px 0}
+.ctl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.ctl-name{font-size:14.5px;font-weight:500;font-family:"Space Grotesk",sans-serif}
+.ctl-name small{display:block;font-weight:400;color:var(--ink-soft);font-size:11.5px;letter-spacing:.02em}
+.ctl-val{font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--teal-deep);font-weight:600}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:6px;
+  background:linear-gradient(90deg,var(--teal-line),var(--teal-soft));outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+  background:var(--teal);border:2px solid #fff;box-shadow:0 1px 4px rgba(15,118,110,.5);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--teal);border:2px solid #fff;cursor:pointer}
+.ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--flat);font-family:"IBM Plex Mono",monospace;margin-top:2px}
+.hrow{display:flex;align-items:center;gap:10px;margin-top:4px}
+.hrow label{font-size:13px;color:var(--ink-soft)}
+.hrow input[type=number]{width:84px;padding:6px 8px;border:1px solid var(--card-line);border-radius:8px;font-size:14px;
+  font-family:"IBM Plex Mono",monospace;color:var(--ink)}
+.presets{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+.presets button{font-size:12px;padding:6px 10px}
+.rowbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* monitor */
+.monitor{background:var(--mon-bg);border-radius:14px;border:1px solid #0d2b24;overflow:hidden;box-shadow:var(--shadow)}
+.mon-bar{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid #11352d;
+  background:linear-gradient(180deg,#0b1d18,#08130f)}
+.mon-title{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.1em;color:#7fe9d3;text-transform:uppercase}
+.classpill{font-family:"IBM Plex Mono",monospace;font-size:12px;padding:4px 11px;border-radius:999px;font-weight:600}
+.classC{background:rgba(52,211,153,.16);color:#5eead4;border:1px solid rgba(52,211,153,.4)}
+.classA{background:rgba(251,146,60,.14);color:#fdba74;border:1px solid rgba(251,146,60,.4)}
+canvas.scope{width:100%;display:block}
+.mon-foot{display:flex;flex-wrap:wrap;gap:14px;padding:9px 14px;border-top:1px solid #11352d;font-family:"IBM Plex Mono",monospace;font-size:11px;color:#9fc7bd}
+.lg{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.togg{display:flex;align-items:center;gap:7px;font-size:12px;color:#9fc7bd;font-family:"IBM Plex Mono",monospace;cursor:pointer;user-select:none}
+.togg input{accent-color:#34d399}
+
+/* index cards */
+.cards-h{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px}
+.cards-h h2{font-size:18px;margin:0;font-weight:600;font-family:"Space Grotesk",sans-serif}
+.cards-h .tier{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--ink-soft);letter-spacing:.04em}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:11px}
+.card{position:relative;background:var(--card);border:1px solid var(--card-line);border-radius:12px;padding:12px 13px;box-shadow:0 1px 2px rgba(20,40,42,.05)}
+.card.sec{background:#fbfaf7;border-style:dashed}
+.card .k{display:flex;align-items:center;gap:6px;font-family:"Space Grotesk",sans-serif;font-size:13px;font-weight:600;color:var(--teal-deep)}
+.card .k .q{margin-left:auto;width:15px;height:15px;border-radius:50%;border:1px solid var(--teal-line);color:var(--teal);
+  font-size:10px;display:flex;align-items:center;justify-content:center;cursor:help;font-family:"IBM Plex Mono",monospace}
+.card .v{font-family:"IBM Plex Mono",monospace;font-size:22px;font-weight:600;margin-top:6px;letter-spacing:-.01em;display:flex;align-items:baseline;gap:5px}
+.card .v .unit{font-size:11px;color:var(--ink-soft);font-weight:400}
+.card .d{font-family:"IBM Plex Mono",monospace;font-size:11.5px;margin-top:3px;display:flex;align-items:center;gap:4px}
+.d.up{color:var(--up)} .d.down{color:var(--down)} .d.flat{color:var(--flat)}
+.abrow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:4px}
+.abrow .ab{background:#fbfaf7;border:1px dashed var(--card-line);border-radius:9px;padding:8px;text-align:center}
+.abrow .ab b{font-family:"Space Grotesk",sans-serif;font-size:13px;color:var(--teal-deep)}
+.abrow .ab span{display:block;font-family:"IBM Plex Mono",monospace;font-size:13px;margin-top:3px}
+
+/* tooltip */
+.tipwrap{position:relative}
+.tip{position:absolute;z-index:30;left:50%;transform:translateX(-50%);bottom:130%;width:236px;
+  background:var(--ink);color:#eaf3f1;font-family:"Newsreader",serif;font-size:13px;line-height:1.45;
+  padding:10px 12px;border-radius:9px;box-shadow:0 8px 28px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:.13s}
+.tip:after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--ink)}
+.tip .tip-foot{display:block;margin-top:6px;font-size:10.5px;color:#8fd6c8;letter-spacing:.02em}
+.tipwrap:hover .tip,.q:hover+.tip{opacity:1}
+
+/* callouts */
+.callout{border-radius:13px;padding:18px 20px;margin:20px 0;border:1px solid}
+.callout h3{margin:0 0 7px;font-size:15px;font-family:"Space Grotesk",sans-serif;font-weight:600;display:flex;align-items:center;gap:8px}
+.callout p{margin:7px 0}
+.co-teal{background:var(--teal-soft);border-color:var(--teal-line)}
+.co-teal h3{color:var(--teal-deep)}
+.co-ochre{background:var(--ochre-soft);border-color:var(--ochre-line)}
+.co-ochre h3{color:var(--ochre)}
+.callout .ic{width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:13px}
+.co-teal .ic{background:var(--teal);color:#fff}
+.co-ochre .ic{background:var(--ochre);color:#fff}
+ul.tidy{margin:6px 0;padding-left:20px} ul.tidy li{margin:4px 0}
+
+footer{border-top:1px solid var(--teal-line);background:#fbfaf7;padding:26px 0;color:var(--ink-soft);font-size:13px}
+footer .mono{font-size:12px}
+footer a{color:var(--teal)}
+.note{font-size:13.5px;color:var(--ink-soft)}
+hr.sep{border:0;border-top:1px solid var(--card-line);margin:26px 0}
+
+/* ============================================================
+   DOC VIEW — scoped doc styles (.docview)
+   ============================================================ */
+.docview h4,.toc,.lbl,.pill,.lead{font-family:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.fx,.frac,.cit a,.refnum{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
+
+.layout{display:grid;grid-template-columns:228px 1fr;gap:34px;align-items:start;padding:18px 0 60px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.toc{position:static!important;max-height:none!important}}
+.toc{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;
+  border-left:2px solid var(--teal-line);padding:2px 0 2px 14px;font-size:13.5px}
+.toc div{margin:2px 0}
+.toc a{display:block;color:var(--ink-soft);padding:3px 8px;border-radius:7px;line-height:1.3;transition:.12s;border-left:2px solid transparent;margin-left:-16px;padding-left:14px}
+.toc a:hover{color:var(--teal-deep);background:var(--teal-soft);text-decoration:none}
+.toc a.active{color:var(--teal-deep);font-weight:600;border-left-color:var(--teal);background:var(--teal-soft)}
+.toc a.sub{font-size:12.5px;padding-left:26px;color:var(--flat)}
+.toc .lbl{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:12px 0 4px;padding-left:14px}
+
+.docview main{min-width:0}
+.docview section{scroll-margin-top:18px;margin-bottom:38px;padding:0}
+.docview h2{font-size:23px;margin:0 0 12px;font-weight:600;letter-spacing:-.01em;padding-bottom:8px;border-bottom:1px solid var(--card-line);font-family:"Space Grotesk",sans-serif}
+.docview h2 .n{font-family:"IBM Plex Mono",monospace;font-size:14px;color:var(--teal);margin-right:10px;font-weight:500}
+.docview h3{font-size:18px;margin:22px 0 8px;font-weight:600;color:var(--teal-deep);font-family:"Space Grotesk",sans-serif}
+.docview h4{font-size:13px;margin:14px 0 5px;letter-spacing:.05em;text-transform:uppercase;color:var(--teal);font-weight:600}
+.docview p{margin:9px 0}
+.lead{font-size:18px;color:var(--ink-soft)}
+
+.ix{background:var(--card);border:1px solid var(--card-line);border-radius:14px;box-shadow:var(--shadow);padding:20px 22px;margin:16px 0}
+.ix.sec{background:#fbfaf7;border-style:dashed}
+.ix-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.ix-name{font-family:"Space Grotesk";font-size:20px;font-weight:600;color:var(--teal-deep)}
+.ix-en{font-size:13px;color:var(--ink-soft)}
+.pill{font-family:"IBM Plex Mono";font-size:10.5px;padding:3px 9px;border-radius:999px;letter-spacing:.03em;font-weight:600}
+.pill.prim{background:var(--teal-soft);color:var(--teal-deep);border:1px solid var(--teal-line)}
+.pill.ref{background:var(--ochre-soft);color:var(--ochre);border:1px solid var(--ochre-line)}
+.pill.valid{background:#e7f6ee;color:#15803d;border:1px solid #bbe6cd}
+
+.fxbox{background:#0c1f1b;border-radius:10px;padding:14px 18px;margin:12px 0;overflow-x:auto}
+.fx{color:#d7f5ee;font-size:16px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.fx .op{color:#7fdcc9;margin:0 3px}
+.fx .v{color:#fde68a}
+.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.08;margin:0 4px}
+.frac .num{border-bottom:1.5px solid currentColor;padding:1px 8px}
+.frac .den{padding:1px 8px}
+.fx sub{font-size:.7em;vertical-align:-.25em}
+.fxnote{font-size:12.5px;color:#8fd6c8;font-family:"IBM Plex Mono";margin-top:6px}
+
+.dirtab{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.dirtab th{background:var(--teal-soft);color:var(--teal-deep);text-align:left;padding:8px 10px;font-size:11.5px;letter-spacing:.04em;font-weight:600;border-bottom:1px solid var(--teal-line);font-family:"Space Grotesk",sans-serif}
+.dirtab td{padding:8px 10px;border-bottom:1px solid var(--card-line);vertical-align:top}
+.dirtab tr:last-child td{border-bottom:0}
+.dirtab td.p{font-family:"Space Grotesk";font-weight:500;width:32%;color:var(--ink)}
+.ar{font-weight:700;font-size:15px;margin-right:6px;font-family:"IBM Plex Mono",monospace}
+.ar.u{color:var(--up)} .ar.d{color:var(--down)} .ar.f{color:var(--flat)}
+.refval{display:inline-block;background:#fbfaf7;border:1px solid var(--card-line);border-radius:8px;padding:4px 10px;font-family:"IBM Plex Mono";font-size:13px;margin:3px 6px 3px 0}
+
+.cit{font-size:12.5px;color:var(--ink-soft);background:#fbfaf7;border-left:3px solid var(--teal-line);padding:8px 12px;border-radius:0 8px 8px 0;margin-top:10px}
+.cit a{font-size:12.5px}
+
+.master{width:100%;border-collapse:collapse;font-size:13.5px;margin:14px 0;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.master th{background:var(--teal);color:#fff;padding:10px 9px;font-size:11.5px;font-weight:600;letter-spacing:.02em;text-align:center;font-family:"Space Grotesk",sans-serif}
+.master th:first-child{text-align:left}
+.master td{padding:9px;border-bottom:1px solid var(--card-line);text-align:center}
+.master td:first-child{text-align:left;font-family:"Space Grotesk";font-weight:600;color:var(--teal-deep)}
+.master tr:nth-child(even){background:#fbfaf7}
+.master .ar{font-size:14px}
+.master small{display:block;font-family:"Newsreader",serif;color:var(--flat);font-size:11px;font-weight:400}
+
+.fig{background:#08130f;border-radius:13px;padding:16px;margin:14px 0;box-shadow:var(--shadow)}
+.fig svg{width:100%;height:auto;display:block}
+.figcap{font-size:13px;color:var(--ink-soft);margin-top:8px}
+
+.reflist{counter-reset:r;list-style:none;padding:0;margin:10px 0}
+.reflist li{counter-increment:r;position:relative;padding:11px 0 11px 44px;border-bottom:1px solid var(--card-line);font-size:14.5px;line-height:1.5}
+.reflist li:before{content:counter(r);position:absolute;left:0;top:11px;width:30px;height:30px;border-radius:8px;
+  background:var(--teal-soft);color:var(--teal-deep);font-family:"IBM Plex Mono";font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.reflist .j{font-style:italic;color:var(--ink-soft)}
+.reflist .doi{font-family:"IBM Plex Mono";font-size:12px}
+.fallback{font-family:"IBM Plex Mono";font-size:11.5px;color:var(--flat)}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="heroCanvasWrap"><canvas id="heroCanvas"></canvas></div>
+  <div class="wrap hero-inner">
+    <p class="eyebrow">SpO₂ Plethysmogram · Second-Derivative Morphology</p>
+    <h1>PPG / SDPTG 形態シミュレータ</h1>
+    <p class="sub">前負荷・心収縮力・弾性動脈スティフネス・末梢血管トーヌス — 4つの血行動態因子が、SpO₂生波形（PPG）と二次微分波形（SDPTG / 加速度脈波）の形態および各種指標に与える影響を、対話的に可視化します。指標の定義・数式・参考文献は「指標解説」タブに収録。</p>
+    <span class="badge"><span class="dot"></span><span class="mono" id="verLabel">v1.2.0 · build 2026-06-29</span>
+      <button class="ghost" id="btnUpdate" style="font-size:12px;padding:4px 10px">更新を確認</button>
+      <span class="mono" id="offBadge" style="color:var(--teal)"></span>
+      <span class="mono" id="updMsg" style="color:var(--ochre)"></span></span>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="tabbar" role="tablist">
+    <button class="tab active" id="tabSim" role="tab" aria-selected="true">シミュレータ</button>
+    <button class="tab" id="tabDoc" role="tab" aria-selected="false">指標解説・参考文献</button>
+  </div>
+
+  <!-- ============================================================
+       VIEW 1 — SIMULATOR
+       ============================================================ -->
+  <div class="view active simview" id="viewSim">
+    <section>
+      <div class="grid">
+        <!-- controls -->
+        <div class="panel">
+          <div class="panel-h">血行動態パラメータ</div>
+          <div class="panel-b">
+            <div class="ctl" data-p="pre">
+              <div class="ctl-top"><span class="ctl-name">前負荷 <small>Preload — Frank-Starling, SV</small></span><span class="ctl-val"><span class="num">100</span>%</span></div>
+              <input type="range" min="40" max="200" value="100" step="1">
+              <div class="ticks"><span>40</span><span>100</span><span>200</span></div>
+            </div>
+            <div class="ctl" data-p="con">
+              <div class="ctl-top"><span class="ctl-name">心収縮力 <small>Contractility — dP/dt, LVET</small></span><span class="ctl-val"><span class="num">100</span>%</span></div>
+              <input type="range" min="40" max="200" value="100" step="1">
+              <div class="ticks"><span>40</span><span>100</span><span>200</span></div>
+            </div>
+            <div class="ctl" data-p="sti">
+              <div class="ctl-top"><span class="ctl-name">弾性動脈スティフネス <small>Elastic stiffness — PWV, 反射波</small></span><span class="ctl-val"><span class="num">100</span>%</span></div>
+              <input type="range" min="40" max="200" value="100" step="1">
+              <div class="ticks"><span>40</span><span>100</span><span>200</span></div>
+            </div>
+            <div class="ctl" data-p="ton">
+              <div class="ctl-top"><span class="ctl-name">末梢血管トーヌス <small>Peripheral tone — 細動脈抵抗, 反射</small></span><span class="ctl-val"><span class="num">100</span>%</span></div>
+              <input type="range" min="40" max="200" value="100" step="1">
+              <div class="ticks"><span>40</span><span>100</span><span>200</span></div>
+            </div>
+
+            <div class="hrow"><label for="ht">身長 (SI 計算用)</label><input type="number" id="ht" min="1.2" max="2.1" step="0.01" value="1.65"><span class="ctl-val">m</span></div>
+
+            <div style="margin-top:16px;font-size:12px;color:var(--ink-soft);font-family:'Space Grotesk',sans-serif;letter-spacing:.03em">臨床シナリオ プリセット</div>
+            <div class="presets" id="presets"></div>
+
+            <div class="rowbtns">
+              <button class="solid" id="btnReset">ベースラインに戻す</button>
+              <button id="btnReload">アプリ再読み込み</button>
+            </div>
+            <p class="note" style="margin-top:12px;font-size:12px">心拍数は形態を分離するため T = 0.9 s（≈67 bpm）固定。各スライダーはベースライン（健常若年成人）を 100% とした相対値です。</p>
+          </div>
+        </div>
+
+        <!-- monitor + readouts -->
+        <div>
+          <div class="monitor">
+            <div class="mon-bar">
+              <span class="mon-title">SpO₂ Plethysmogram — 生波形</span>
+              <span class="classpill" id="classPill">—</span>
+            </div>
+            <canvas class="scope" id="cRaw"></canvas>
+            <div class="mon-foot">
+              <span class="lg"><i style="background:var(--ppg)"></i>PPG</span>
+              <span class="lg"><i style="background:var(--mk-sys);border:1px solid #555"></i>収縮期ピーク</span>
+              <span class="lg"><i style="background:var(--mk-notch)"></i>重複切痕</span>
+              <span class="lg"><i style="background:var(--mk-dia)"></i>拡張期ピーク</span>
+            </div>
+          </div>
+
+          <div class="monitor" id="d1box" style="margin-top:14px;display:none">
+            <div class="mon-bar"><span class="mon-title">一次微分 — dPPG/dt</span></div>
+            <canvas class="scope" id="cD1"></canvas>
+          </div>
+
+          <div class="monitor" style="margin-top:14px">
+            <div class="mon-bar">
+              <span class="mon-title">二次微分 — SDPTG / 加速度脈波 (APG)</span>
+              <label class="togg"><input type="checkbox" id="tD1">一次微分を表示</label>
+            </div>
+            <canvas class="scope" id="cD2"></canvas>
+            <div class="mon-foot">
+              <span class="lg"><i style="background:var(--d2)"></i>SDPTG</span>
+              <span>波形ランドマーク: <b style="color:#fde68a">a · b · c · d · e</b>（収縮期 a–d / 拡張期 e）</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAW indices -->
+    <div class="cards-h"><h2>生波形 指標</h2><span class="tier">一次指標（検証済み）— SI · RI · 切痕形態</span></div>
+    <div class="cards" id="rawCards"></div>
+
+    <!-- SDPTG indices -->
+    <div class="cards-h" style="margin-top:30px"><h2>二次微分（SDPTG）指標</h2><span class="tier">b/a · d/a は検証済み一次指標 / c/a · e/a · AGI は参考</span></div>
+    <div style="margin-bottom:12px">
+      <div style="font-family:'Space Grotesk';font-size:12.5px;color:var(--ink-soft);letter-spacing:.04em;margin-bottom:6px">a–e 波 振幅（d²PPG/dt², 相対）</div>
+      <div class="abrow" id="abRow"></div>
+    </div>
+    <div class="cards" id="sdCards"></div>
+
+    <div class="callout co-ochre">
+      <h3><span class="ic">!</span> モデルの妥当性と限界（透明性ノート）</h3>
+      <p>本シミュレータは <b>前進波（percussion）＋ 単一反射波</b> の対数正規2成分による生成モデルです。波形形態、および <b>b/a・d/a・SI・RI・重複切痕</b> の変化方向は実測文献と一致するよう構築・検証されています。一方、以下は近似・推論であることに留意してください。</p>
+      <ul class="tidy">
+        <li><b>高次波（c・e）および合成指標（c/a・e/a・AGI）</b>は2成分モデルの近似です。実波形の細部（特に c 波）とは差異が生じ得ます。</li>
+        <li><b>前負荷・心収縮力</b>の PPG / SDPTG への影響は、パルス輪郭・LVET・dP/dt を介した<b>モデルベースの生理学的推論</b>です（末梢容積波には直接の圧情報がないため）。</li>
+        <li>PPG は末梢容積信号であり中枢動脈圧ではありません。SI / RI / 各比は形態的代理指標であり、絶対値ではなく<b>同一被験者内の相対変化（Δ）</b>として解釈してください。</li>
+        <li>スティフネスを高めると反射波が収縮期へ侵入し、拡張期ピークが消失します（Class A）。この領域では SI / RI は「計測不能」と正しく表示されます。</li>
+      </ul>
+      <p class="note" style="margin-bottom:0">各指標の定義・数式・文献的根拠は「指標解説・参考文献」タブを参照してください。</p>
+    </div>
+
+    <div class="callout co-teal">
+      <h3><span class="ic">◆</span> 実務メモ（一人麻酔科の視点）</h3>
+      <p>離島ソロ管理で最も実装しやすいのは、<b>麻酔導入前の安定したベースライン波形を1分間記録</b>し、その形態（収縮期ピーク〜拡張期ピーク間隔、重複切痕の深さ）を基準に置くことです。以後の変化を絶対値ではなく<b>Δ</b>で追うことで、キャリブレーションやMAP式に依存しない血管トーヌス変化の手がかりになります。</p>
+      <p>本ツール上で「敗血症性ショック（血管拡張）」と「出血性ショック」を切り替えると、<b>同じ低血圧でも RI と d/a が逆方向に動く</b>ことが視覚的に確認できます — 前者は反射が弱まり RI 低下・d/a が0方向へ、後者は代償性血管収縮で RI 上昇・d/a がより陰性へ。昇圧薬選択（輸液 vs 血管収縮薬 vs 強心薬）を波形形態の観点から事前にシミュレートする教育用途に向きます。</p>
+      <p style="margin-bottom:0">ただし橈骨動脈ラインのダンピング、不整脈、IABP/ECMO 下ではパルス輪郭の前提が崩れます（指標解説タブ §07 参照）。本ツールはあくまで<b>形態の直観を養う教材</b>であり、臨床判断の代替ではありません。</p>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       VIEW 2 — DOCUMENTATION
+       ============================================================ -->
+  <div class="view docview" id="viewDoc">
+    <div class="layout">
+
+      <!-- TOC -->
+      <nav class="toc" id="toc">
+        <div class="lbl">基礎</div>
+        <a href="#overview">1. モデル概要</a>
+        <a href="#landmarks">2. SDPTG 波形ランドマーク</a>
+        <div class="lbl">生波形 指標</div>
+        <a href="#ct" class="sub">CT — 駆出ピーク時間</a>
+        <a href="#ppt" class="sub">PPT — ピーク間時間</a>
+        <a href="#ri" class="sub">RI — 反射指数</a>
+        <a href="#si" class="sub">SI — スティフネス指数</a>
+        <a href="#aip" class="sub">AIp — 増大係数</a>
+        <a href="#dic" class="sub">切痕指数</a>
+        <div class="lbl">二次微分 指標</div>
+        <a href="#ba" class="sub">b/a</a>
+        <a href="#da" class="sub">d/a</a>
+        <a href="#ca" class="sub">c/a</a>
+        <a href="#ea" class="sub">e/a</a>
+        <a href="#agi" class="sub">AGI / VAI</a>
+        <div class="lbl">統合</div>
+        <a href="#summary">3. 影響まとめ表</a>
+        <a href="#presets-doc">4. プリセットの根拠</a>
+        <a href="#limits">5. 透明性と限界</a>
+        <a href="#refs">6. 参考文献</a>
+      </nav>
+
+      <main>
+
+      <!-- 1. OVERVIEW -->
+      <section id="overview">
+        <h2><span class="n">01</span>モデル概要</h2>
+        <p class="lead">本シミュレータの波形は、末梢動脈の脈波形成を <b>前進波（percussion wave）と単一の反射波（reflected wave）の重ね合わせ</b>として表現した生成モデルです。各成分は対数正規（log-normal）パルスで近似されます。</p>
+
+        <div class="fxbox"><span class="fx">PPG(t)<span class="op">=</span>LN(t;&nbsp;A<sub>p</sub>,&nbsp;t<sub>p</sub>,&nbsp;w<sub>p</sub>)<span class="op">+</span>LN(t;&nbsp;A<sub>R</sub>,&nbsp;t<sub>R</sub>,&nbsp;w<sub>R</sub>)</span>
+          <div class="fxnote">LN(t;A,t<sub>p</sub>,w) = A·exp[ −(ln(t/t<sub>p</sub>))² / (2w²) ]　… 振幅 A、ピーク時刻 t<sub>p</sub>、幅 w の対数正規パルス</div></div>
+
+        <p>反射波の中心時刻 t<sub>R</sub> は脈波伝播速度（PWV ∝ √スティフネス）に応じて連続的に前方移動します。スティフネスが上がると反射波が早く戻り、拡張期にあった反射ピークが収縮期へ侵入します。これにより波形は次の2クラスを連続的に遷移します。</p>
+        <ul class="tidy">
+          <li><b>Class C</b>（拡張期反射型）— 明瞭な拡張期ピークと重複切痕を持つ。SI・RI が計測可能。若年・低スティフネス。</li>
+          <li><b>Class A</b>（収縮後期反射型）— 反射波が収縮期に融合し拡張期ピークが消失。SI・RI は「計測不能」。高齢・高スティフネス。</li>
+        </ul>
+        <p>2次・3次の波（PPG 波形上の変曲点）から導かれる加速度脈波（SDPTG）のランドマーク a–e は、この合成波形を2回微分して検出されます。</p>
+
+        <div class="callout co-ochre">
+          <h3><span class="ic">!</span> 検証済みの指標と近似の指標</h3>
+          <p style="margin-top:0"><b>波形形態および b/a・d/a・SI・RI・重複切痕</b>の変化方向は実測文献と一致するよう構築・パラメータスイープ検証されています。一方 <b>高次波 c・e と合成指標 c/a・e/a・AGI</b> は2成分モデルの近似で、実波形の細部とは差異が生じ得ます。<b>前負荷・心収縮力</b>の影響は、パルス輪郭・LVET・dP/dt を介したモデルベースの生理学的推論です。各指標カードに信頼性タグ（<span class="pill valid" style="font-size:9px">検証済</span> / <span class="pill ref" style="font-size:9px">参考</span>）を付しています。</p>
+        </div>
+      </section>
+
+      <!-- 2. LANDMARKS -->
+      <section id="landmarks">
+        <h2><span class="n">02</span>SDPTG 波形ランドマーク（a–e 波）</h2>
+        <p>SDPTG（second derivative of photoplethysmogram）= 加速度脈波（APG）は、PPG を時間で2回微分した波形です。1拍内に5つの特徴的な極値が出現し、収縮早期から順に <b>a・b・c・d</b>（収縮期）、<b>e</b>（拡張期）と命名されます。各波の符号は概ね一定で、a 波（最大の陽性波）を基準（分母）として各比が定義されます。</p>
+
+        <div class="fig">
+          <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace">
+            <defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#08130f"/><stop offset="1" stop-color="#0c1f1b"/></linearGradient></defs>
+            <rect width="760" height="300" fill="url(#g)" rx="8"/>
+            <g stroke="#13302a" stroke-width="1">
+              <line x1="0" y1="150" x2="760" y2="150"/>
+              <line x1="0" y1="75" x2="760" y2="75"/><line x1="0" y1="225" x2="760" y2="225"/>
+            </g>
+            <text x="10" y="20" fill="#7fe9d3" font-size="12">d²PPG/dt² （SDPTG / 加速度脈波）</text>
+            <path d="M10,150 C40,150 55,40 80,40 C105,40 120,250 150,250 C180,250 195,120 225,120
+                     C255,120 270,210 300,210 C340,210 365,128 410,128 C470,128 500,150 560,150
+                     C620,150 650,150 750,150"
+                  fill="none" stroke="#d97706" stroke-width="2.6" stroke-linejoin="round"/>
+            <g font-size="14" font-weight="700">
+              <circle cx="80" cy="40" r="5" fill="#fde68a"/><text x="80" y="30" fill="#fde68a" text-anchor="middle">a</text>
+              <circle cx="150" cy="250" r="5" fill="#fda4af"/><text x="150" y="272" fill="#fda4af" text-anchor="middle">b</text>
+              <circle cx="225" cy="120" r="5" fill="#7dd3fc"/><text x="225" y="110" fill="#7dd3fc" text-anchor="middle">c</text>
+              <circle cx="300" cy="210" r="5" fill="#c4b5fd"/><text x="300" y="232" fill="#c4b5fd" text-anchor="middle">d</text>
+              <circle cx="410" cy="128" r="5" fill="#86efac"/><text x="410" y="118" fill="#86efac" text-anchor="middle">e</text>
+            </g>
+            <text x="155" y="293" fill="#5f8077" font-size="11">収縮期 →</text>
+            <text x="420" y="293" fill="#5f8077" font-size="11">← 拡張期</text>
+            <text x="690" y="165" fill="#5f8077" font-size="11">0</text>
+          </svg>
+          <p class="figcap">a 波（収縮早期・陽性・最大）、b 波（陰性）、c 波（収縮中期再上昇・小）、d 波（収縮後期・陰性）、e 波（拡張期・陽性、重複切痕に対応）。模式図であり、各パラメータでの実形状はシミュレータを参照。</p>
+        </div>
+
+        <p>臨床的に最も確立しているのは <b>b/a</b>（動脈伸展性・血管加齢）と <b>d/a</b>（後期収縮期反射・後負荷、大動脈 AIx と相関）です。これらに加え、複数波を組み合わせた <b>加齢指数 AGI =(b−c−d−e)/a</b> が血管老化の総合指標として用いられます。</p>
+      </section>
+
+      <!-- ============ RAW INDICES ============ -->
+      <section id="ct">
+        <h2><span class="n">03</span>生波形 指標</h2>
+
+        <div class="ix">
+          <div class="ix-head"><span class="ix-name">CT</span><span class="ix-en">Crest Time（駆出ピーク時間）</span><span class="pill valid">検証済（収縮力↓方向）</span></div>
+          <h4>定義</h4>
+          <p>脈波の立ち上がり（foot）から収縮期ピークまでの時間。左室駆出の立ち上がり速度を反映する。</p>
+          <div class="fxbox"><span class="fx">CT<span class="op">=</span>t<sub><span class="v">sys</span></sub><span class="op">−</span>t<sub>foot</sub></span><div class="fxnote">単位 ms</div></div>
+          <h4>生理学的意味と変化方向</h4>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序</th></tr>
+            <tr><td class="p">前負荷</td><td><span class="ar u">↗</span>軽度延長</td><td>駆出時間延長（モデル推論）</td></tr>
+            <tr><td class="p">心収縮力</td><td><span class="ar d">↓↓</span>短縮</td><td>dP/dt 増大 → 急峻な立ち上がり。確立した所見</td></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar f">→</span>ほぼ不変</td><td>立ち上がり相は大血管壁特性の影響小</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar f">→</span>不変</td><td>細動脈抵抗は収縮期初期形態に影響小</td></tr></table>
+          <h4>基準値</h4>
+          <span class="refval">健常若年 ≈ 0.13–0.20 s</span><span class="refval">本モデル baseline ≈ 170 ms</span>
+          <div class="cit">crest time / 立ち上がり時間と dP/dt・駆出特性の関係: Alty SR, et al. <span class="j">IEEE Trans Biomed Eng</span> 2007;54:2268. PPG 指標総説: Elgendi M. <span class="j">Curr Cardiol Rev</span> 2012;8:14. <a href="https://pubmed.ncbi.nlm.nih.gov/22845812/" target="_blank">PMID 22845812</a></div>
+        </div>
+
+        <div class="ix" id="ppt">
+          <div class="ix-head"><span class="ix-name">PPT</span><span class="ix-en">Peak-to-Peak Time（収縮期→拡張期ピーク時間 / ΔT）</span><span class="pill valid">検証済</span></div>
+          <h4>定義</h4>
+          <p>収縮期ピークから拡張期（反射）ピークまでの時間差。反射波が末梢から戻るまでの往復伝播時間に対応し、SI の分母となる。</p>
+          <div class="fxbox"><span class="fx">PPT<span class="op">=</span>t<sub><span class="v">dia</span></sub><span class="op">−</span>t<sub><span class="v">sys</span></sub></span><div class="fxnote">単位 ms。別名 ΔT_DVP、PPT。Class A では計測不能</div></div>
+          <h4>変化方向</h4>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序</th></tr>
+            <tr><td class="p">前負荷</td><td><span class="ar d">↘</span>軽度短縮</td><td>モデル推論</td></tr>
+            <tr><td class="p">心収縮力</td><td><span class="ar u">↗</span>延長</td><td>LVET 延長（モデル推論）</td></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar d">↓↓</span>短縮</td><td>PWV 増大 → 反射波が早く帰還。最重要</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar f">→</span>ほぼ不変</td><td>反射の振幅は変わるが帰還時刻は大血管 PWV 依存</td></tr></table>
+          <h4>基準値</h4>
+          <span class="refval">健常若年 ≈ 0.25–0.40 s</span><span class="refval">高齢 短縮（&lt; 0.15 s で Class A 化）</span>
+          <div class="cit">反射波帰還時間と大動脈 PWV: Millasseau SC, et al. <span class="j">Clin Sci (Lond)</span> 2002;103:371-377. <a href="https://pubmed.ncbi.nlm.nih.gov/12241535/" target="_blank">PMID 12241535</a></div>
+        </div>
+
+        <div class="ix" id="ri">
+          <div class="ix-head"><span class="ix-name">RI</span><span class="ix-en">Reflection Index（反射指数）</span><span class="pill prim">一次指標</span><span class="pill valid">検証済（トーヌス↑方向）</span></div>
+          <h4>定義</h4>
+          <p>拡張期（反射）ピーク高を収縮期ピーク高で除した百分率。<b>小動脈（細動脈）の血管トーヌス</b>による反射の強さを反映する。</p>
+          <div class="fxbox"><span class="fx">RI<span class="op">=</span>100<span class="op">×</span><span class="frac"><span class="num">h<sub class="v">dia</sub></span><span class="den">h<sub class="v">sys</sub></span></span></span><div class="fxnote">単位 %。h = ベースラインからの各ピーク高</div></div>
+          <h4>変化方向</h4>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序</th></tr>
+            <tr><td class="p">前負荷</td><td><span class="ar u">↗</span>軽度上昇</td><td>モデル推論</td></tr>
+            <tr><td class="p">心収縮力</td><td><span class="ar d">↘</span>低下</td><td>収縮期ピーク相対増大（モデル推論）</td></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar u">↑</span>上昇</td><td>反射波増強</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar u">↑↑</span>上昇</td><td>細動脈収縮 → 反射増大。最重要。β2刺激薬・GTN で低下</td></tr></table>
+          <h4>基準値</h4>
+          <span class="refval">健常 ≈ 60–80 %</span><span class="refval">salbutamol/GTN で有意低下（内皮機能評価）</span>
+          <div class="cit">RI（IP<sub>DVP</sub>）の確立: Chowienczyk PJ, Kelly RP, MacCallum H, et al. Photoplethysmographic assessment of pulse wave reflection. <span class="j">J Am Coll Cardiol</span> 1999;34:2007-2014. <a href="https://pubmed.ncbi.nlm.nih.gov/10588217/" target="_blank">PMID 10588217</a> / doi:10.1016/S0735-1097(99)00441-6</div>
+        </div>
+
+        <div class="ix" id="si">
+          <div class="ix-head"><span class="ix-name">SI</span><span class="ix-en">Stiffness Index（スティフネス指数）</span><span class="pill prim">一次指標</span><span class="pill valid">検証済（スティフネス↑方向）</span></div>
+          <h4>定義</h4>
+          <p>身長を PPT で除した値。反射波の帰還時間は大動脈・大血管の PWV で決まるため、<b>大血管スティフネス</b>の代理指標となる。RI（小動脈トーヌス）とは生理学的に区別される。</p>
+          <div class="fxbox"><span class="fx">SI<span class="op">=</span><span class="frac"><span class="num">身長 h&nbsp;[m]</span><span class="den">PPT&nbsp;[s]</span></span></span><div class="fxnote">単位 m/s。SI<sub>DVP</sub> 変法では「早期収縮期ピーク→反射波変曲点」の時間を分母とする</div></div>
+          <h4>変化方向</h4>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序</th></tr>
+            <tr><td class="p">前負荷</td><td><span class="ar f">→</span>ほぼ不変</td><td>大血管 PWV に直接作用せず</td></tr>
+            <tr><td class="p">心収縮力</td><td><span class="ar d">↘</span>軽度低下</td><td>PPT 延長による（モデル推論）</td></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar u">↑↑</span>上昇</td><td>PWV ∝ √E 増大 → PPT 短縮。最重要</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar f">→</span>ほぼ不変</td><td>RI とのクリーンな分離（小動脈 vs 大血管）</td></tr></table>
+          <h4>基準値</h4>
+          <span class="refval">若年 ≈ 4–6 m/s</span><span class="refval">高齢・動脈硬化 10 m/s 以上</span><span class="refval">cf-PWV と相関</span>
+          <div class="cit">SI の確立・PWV<sub>cf</sub> との相関: Millasseau SC, Kelly RP, Ritter JM, Chowienczyk PJ. Determination of age-related increases in large artery stiffness by digital pulse contour analysis. <span class="j">Clin Sci (Lond)</span> 2002;103:371-377. <a href="https://pubmed.ncbi.nlm.nih.gov/12241535/" target="_blank">PMID 12241535</a>. SI<sub>DVP</sub> 変法と標的臓器障害: <a href="https://pubmed.ncbi.nlm.nih.gov/16126557/" target="_blank">PMID 16126557</a></div>
+        </div>
+
+        <div class="ix sec" id="aip">
+          <div class="ix-head"><span class="ix-name">AIp</span><span class="ix-en">Augmentation Index（PPG 増大係数）</span><span class="pill ref">参考</span></div>
+          <h4>定義</h4>
+          <p>後期収縮期ショルダー（反射により増強された第2ピーク P2）の、第1ピーク P1 に対する相対増大度。反射波が収縮期内に侵入する高スティフネス領域で陽性化する。</p>
+          <div class="fxbox"><span class="fx">AI<sub>p</sub><span class="op">=</span>100<span class="op">×</span><span class="frac"><span class="num">P2<span class="op">−</span>P1</span><span class="den">P1</span></span></span><div class="fxnote">単位 %。単峰時は後期収縮期変曲（d 波対応点）から近似</div></div>
+          <p>増大の機序: 大血管スティフネス上昇 → 前進波が速く伝播 → 反射波がより早期に帰還 → 収縮後期で前進波に重畳 → 収縮期ピークを増大させる。中心動脈の AIx と同じ原理だが、PPG 由来 AIp は2成分モデルでは近似値。</p>
+          <h4>変化方向</h4>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序</th></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar u">↑</span>上昇</td><td>反射の収縮期侵入。Class A 近傍で顕在化</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar u">↗</span>上昇傾向</td><td>反射振幅増大</td></tr>
+            <tr><td class="p">前負荷・心収縮力</td><td><span class="ar f">→</span>間接的</td><td>主に波形タイミングを介する（モデル推論）</td></tr></table>
+          <div class="cit">増大の機序（反射波の早期帰還）: Nichols WW. <span class="j">Am J Hypertens</span> 2005;18:3S. 反射波の生理: <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4546304/" target="_blank">PMC4546304</a></div>
+        </div>
+
+        <div class="ix" id="dic">
+          <div class="ix-head"><span class="ix-name">切痕指数</span><span class="ix-en">Dicrotic Index（重複切痕相対高）</span><span class="pill valid">検証済（形態）</span></div>
+          <h4>定義</h4>
+          <p>重複切痕（収縮期と拡張期ピークの間の谷）の相対高。前進波と反射波の谷として自然に生じ、血管トーヌスとスティフネスの両方を反映する。</p>
+          <div class="fxbox"><span class="fx">Dicrotic Index<span class="op">=</span>100<span class="op">×</span><span class="frac"><span class="num">h<sub class="v">notch</sub></span><span class="den">h<sub class="v">sys</sub></span></span></span><div class="fxnote">単位 %。低値＝深い切痕、高値＝浅い切痕</div></div>
+          <h4>変化方向</h4>
+          <table class="dirtab"><tr><th>条件</th><th>切痕</th><th>機序</th></tr>
+            <tr><td class="p">血管拡張（トーヌス↓）</td><td><span class="ar d">深い（低値）</span></td><td>反射弱く拡張期成分が低い → 谷が深い</td></tr>
+            <tr><td class="p">血管収縮（トーヌス↑）</td><td><span class="ar u">浅い（高値）</span></td><td>反射増大で谷が持ち上がる</td></tr>
+            <tr><td class="p">スティフネス↑</td><td><span class="ar u">消失方向</span></td><td>反射が収縮期へ → 切痕自体が消失（Class A）</td></tr></table>
+          <div class="cit">重複切痕の生理と臨床: Elgendi M. On the analysis of fingertip photoplethysmogram signals. <span class="j">Curr Cardiol Rev</span> 2012;8:14-25. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3394104/" target="_blank">PMC3394104</a></div>
+        </div>
+      </section>
+
+      <!-- ============ SDPTG INDICES ============ -->
+      <section id="ba">
+        <h2><span class="n">04</span>二次微分（SDPTG）指標</h2>
+
+        <div class="ix">
+          <div class="ix-head"><span class="ix-name">b/a</span><span class="ix-en">b 波 / a 波 振幅比</span><span class="pill prim">一次指標</span><span class="pill valid">検証済（文献方向）</span></div>
+          <h4>定義と生理</h4>
+          <p>SDPTG の代表的指標。b 波（陰性）と a 波（陽性・最大）の振幅比。動脈伸展性（distensibility）と相関し、加齢・動脈スティフネス上昇とともに <b>増大（0 方向／より陽性へ）</b>する。</p>
+          <div class="fxbox"><span class="fx">b/a<span class="op">=</span><span class="frac"><span class="num">d²PPG/dt²&nbsp;|<sub class="v">b</sub></span><span class="den">d²PPG/dt²&nbsp;|<sub class="v">a</sub></span></span></span><div class="fxnote">通常 b&lt;0, a&gt;0 のため b/a&lt;0。報告により |b|/a を用いる場合があり符号規約に注意</div></div>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>備考</th></tr>
+            <tr><td class="p">スティフネス / 加齢</td><td><span class="ar u">↑</span>増大（0 方向）</td><td>動脈伸展性低下と相関。本モデルは年齢安定側に設定し変化は小</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar f">→</span>影響小</td><td>主に大血管壁特性を反映</td></tr></table>
+          <span class="refval">健常若年 b/a ≈ −0.8（|b/a| 大）</span><span class="refval">加齢で 0 方向へ</span>
+          <div class="cit">b/a と動脈伸展性: Imanaga I, Hara H, Koyanagi S, Tanaka K. Correlation between wave components of the second derivative of plethysmogram and arterial distensibility. <span class="j">Jpn Heart J</span> 1998;39:775-784. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/?term=Imanaga+second+derivative+plethysmogram+arterial+distensibility" target="_blank">PubMed 検索</a></span></div>
+        </div>
+
+        <div class="ix" id="da">
+          <div class="ix-head"><span class="ix-name">d/a</span><span class="ix-en">d 波 / a 波 振幅比</span><span class="pill prim">一次指標</span><span class="pill valid">検証済（直接圧 validation）</span></div>
+          <h4>定義と生理</h4>
+          <p>後期収縮期成分 d 波（陰性）と a 波の比。血管収縮・後負荷・反射の増大で <b>より陰性</b>になり、血管拡張で <b>0 方向</b>へ動く。直接大動脈圧測定で検証され、大動脈 Augmentation Index と強く相関（r ≈ 0.8）する数少ない PPG 指標。</p>
+          <div class="fxbox"><span class="fx">d/a<span class="op">=</span><span class="frac"><span class="num">d²PPG/dt²&nbsp;|<sub class="v">d</sub></span><span class="den">d²PPG/dt²&nbsp;|<sub class="v">a</sub></span></span></span><div class="fxnote">負値。陰性度が大きいほど反射・後負荷が大</div></div>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序（文献値）</th></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar d">↓↓</span>より陰性</td><td>反射増強。モデル −0.19 → −0.62</td></tr>
+            <tr><td class="p">末梢トーヌス</td><td><span class="ar d">↓</span>より陰性</td><td>アンジオテンシン（血管収縮）で −0.40 → −0.62</td></tr>
+            <tr><td class="p">後負荷 / 反射</td><td><span class="ar d">↓</span>より陰性</td><td>大動脈 AIx と相関 r≈0.79–0.80</td></tr>
+            <tr><td class="p">心収縮力</td><td><span class="ar u">↗</span>0 方向</td><td>相対的に反射成分減（モデル推論）。血管拡張(GTN)でも 0 方向 −0.40→−0.25</td></tr></table>
+          <span class="refval">baseline ≈ −0.4（文献）</span><span class="refval">血管収縮 −0.62</span><span class="refval">血管拡張 −0.25</span>
+          <div class="cit">d/a の直接動脈圧 validation・血管作動薬応答: Takazawa K, Tanaka N, Fujita M, et al. Assessment of vasoactive agents and vascular aging by the second derivative of photoplethysmogram waveform. <span class="j">Hypertension</span> 1998;32:365-370. <a href="https://www.ahajournals.org/doi/10.1161/01.hyp.32.2.365" target="_blank">doi/PMID 9719069</a></div>
+        </div>
+
+        <div class="ix sec" id="ca">
+          <div class="ix-head"><span class="ix-name">c/a</span><span class="ix-en">c 波 / a 波 振幅比</span><span class="pill ref">参考</span></div>
+          <h4>定義と生理</h4>
+          <p>収縮中期の小さな再上昇成分 c 波と a 波の比。加齢とともに低下する傾向（成人）。2成分生成モデルでは c 波は近似的に再構成されるため、実波形との差異が生じ得る参考指標。</p>
+          <div class="fxbox"><span class="fx">c/a<span class="op">=</span><span class="frac"><span class="num">d²PPG/dt²&nbsp;|<sub class="v">c</sub></span><span class="den">d²PPG/dt²&nbsp;|<sub class="v">a</sub></span></span></span></div>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向（成人）</th></tr>
+            <tr><td class="p">スティフネス / 加齢</td><td><span class="ar d">↘</span>低下傾向（文献）</td></tr></table>
+          <div class="cit">c/a・d/a・e/a の加齢変化: Bortolotto LA, et al. <span class="j">Am J Hypertens</span> 2000;13:165-171. <a href="https://academic.oup.com/ajh/article/13/2/165/190879" target="_blank">PMID 10701816</a></div>
+        </div>
+
+        <div class="ix sec" id="ea">
+          <div class="ix-head"><span class="ix-name">e/a</span><span class="ix-en">e 波 / a 波 振幅比</span><span class="pill ref">参考</span></div>
+          <h4>定義と生理</h4>
+          <p>拡張期成分 e 波（陽性、重複切痕に対応）と a 波の比。反射波が収縮期へ侵入する高スティフネス領域（Class A）では e 波が消失し計測不能となる。</p>
+          <div class="fxbox"><span class="fx">e/a<span class="op">=</span><span class="frac"><span class="num">d²PPG/dt²&nbsp;|<sub class="v">e</sub></span><span class="den">d²PPG/dt²&nbsp;|<sub class="v">a</sub></span></span></span><div class="fxnote">Class A では「計測不能」</div></div>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th></tr>
+            <tr><td class="p">スティフネス</td><td><span class="ar d">消失方向</span>（Class A 化）</td></tr></table>
+          <div class="cit">Bortolotto LA, et al. <span class="j">Am J Hypertens</span> 2000;13:165-171. <a href="https://academic.oup.com/ajh/article/13/2/165/190879" target="_blank">PMID 10701816</a></div>
+        </div>
+
+        <div class="ix sec" id="agi">
+          <div class="ix-head"><span class="ix-name">AGI / VAI</span><span class="ix-en">Aging Index（血管加齢指数）/ Vascular Aging Index</span><span class="pill ref">参考（合成）</span></div>
+          <h4>定義と生理</h4>
+          <p>a–e の複数波を組み合わせた血管老化の総合指標。血管加齢・動脈硬化の進行とともに <b>0 方向へ増大</b>する。e 波が得られない場合は VAI=(b−c−d)/a を用いる。</p>
+          <div class="fxbox">
+            <span class="fx">AGI<span class="op">=</span><span class="frac"><span class="num">b<span class="op">−</span>c<span class="op">−</span>d<span class="op">−</span>e</span><span class="den">a</span></span></span>
+            <span class="fx" style="margin-left:24px">VAI<span class="op">=</span><span class="frac"><span class="num">b<span class="op">−</span>c<span class="op">−</span>d</span><span class="den">a</span></span></span>
+            <div class="fxnote">合成指標のため2成分モデルでは近似。中年域で非単調になり得る</div></div>
+          <table class="dirtab"><tr><th>パラメータ ↑</th><th>方向</th><th>機序（文献値）</th></tr>
+            <tr><td class="p">スティフネス / 加齢</td><td><span class="ar u">↑</span>0 方向へ増大</td><td>非動脈硬化群 −0.271 → 動脈硬化群 −0.093</td></tr></table>
+          <span class="refval">非動脈硬化 ≈ −0.27</span><span class="refval">動脈硬化 ≈ −0.09</span>
+          <div class="cit">AGI の確立・PWV との比較: Bortolotto LA, Blacher J, Kondo T, Takazawa K, Safar ME. Assessment of vascular aging and atherosclerosis in hypertensive subjects. <span class="j">Am J Hypertens</span> 2000;13:165-171. <a href="https://academic.oup.com/ajh/article/13/2/165/190879" target="_blank">PMID 10701816</a>. VAI 変法: <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6882620/" target="_blank">PMC6882620</a></div>
+        </div>
+      </section>
+
+      <!-- 3. SUMMARY -->
+      <section id="summary">
+        <h2><span class="n">05</span>4パラメータ × 指標 影響まとめ</h2>
+        <p>各行は指標、各列は当該パラメータを <b>増加</b>させたときの変化方向。<span class="ar u">↑</span> 増加 / <span class="ar d">↓</span> 減少（または陰性化）/ <span class="ar f">→</span> ほぼ不変。太字矢印（↑↑/↓↓）は最も感度の高い主効果。</p>
+        <table class="master">
+          <tr><th>指標</th><th>前負荷 ↑</th><th>心収縮力 ↑</th><th>スティフネス ↑</th><th>末梢トーヌス ↑</th><th>主たる意味</th></tr>
+          <tr><td>CT</td><td><span class="ar u">↗</span></td><td><span class="ar d">↓↓</span></td><td><span class="ar f">→</span></td><td><span class="ar f">→</span></td><td>収縮力<small>dP/dt</small></td></tr>
+          <tr><td>PPT</td><td><span class="ar d">↘</span></td><td><span class="ar u">↗</span></td><td><span class="ar d">↓↓</span></td><td><span class="ar f">→</span></td><td>大血管 PWV</td></tr>
+          <tr><td>RI</td><td><span class="ar u">↗</span></td><td><span class="ar d">↘</span></td><td><span class="ar u">↑</span></td><td><span class="ar u">↑↑</span></td><td>小動脈トーヌス</td></tr>
+          <tr><td>SI</td><td><span class="ar f">→</span></td><td><span class="ar d">↘</span></td><td><span class="ar u">↑↑</span></td><td><span class="ar f">→</span></td><td>大血管スティフネス</td></tr>
+          <tr><td>切痕指数</td><td><span class="ar f">→</span></td><td><span class="ar u">↗</span></td><td><span class="ar u">↑</span></td><td><span class="ar u">↑</span></td><td>反射・トーヌス</td></tr>
+          <tr><td>b/a</td><td><span class="ar f">→</span></td><td><span class="ar d">↘</span></td><td><span class="ar u">↑</span><small>文献</small></td><td><span class="ar f">→</span></td><td>動脈伸展性</td></tr>
+          <tr><td>d/a</td><td><span class="ar u">↗</span></td><td><span class="ar u">↗</span></td><td><span class="ar d">↓↓</span></td><td><span class="ar d">↓</span></td><td>後期反射・後負荷</td></tr>
+          <tr><td>AGI</td><td><span class="ar f">→</span></td><td><span class="ar f">→</span></td><td><span class="ar u">↑</span></td><td><span class="ar f">→</span></td><td>血管加齢（合成）</td></tr>
+        </table>
+        <p class="fallback">注: 前負荷・心収縮力の列、および c/a・e/a・AGI 行はモデルベース推論／近似を含む（§01・§07 限界参照）。スティフネス↑を 160–200% まで上げると Class A に遷移し SI・RI・e/a・AGI は順次「計測不能」となる。</p>
+      </section>
+
+      <!-- 4. PRESETS -->
+      <section id="presets-doc">
+        <h2><span class="n">06</span>臨床シナリオ プリセットの根拠</h2>
+        <p>シミュレータのプリセットは [前負荷, 心収縮力, スティフネス, 末梢トーヌス]（%）として設定。代償反応を含む典型像を意図しています。</p>
+        <table class="master">
+          <tr><th>シナリオ</th><th>前負荷</th><th>収縮力</th><th>スティフネス</th><th>トーヌス</th><th>波形の特徴と根拠</th></tr>
+          <tr><td>若年健常</td><td>100</td><td>100</td><td>70</td><td>90</td><td>明瞭な拡張期ピーク・深い切痕。低 SI・低〜中 RI</td></tr>
+          <tr><td>高齢・動脈硬化</td><td>100</td><td>100</td><td>170</td><td>120</td><td>反射が収縮期へ。高 SI・高 RI・d/a 陰性化。Class A 近傍</td></tr>
+          <tr><td>敗血症性ショック<small>(血管拡張)</small></td><td>70</td><td>120</td><td>90</td><td>45</td><td>低 SVR → RI 低下・d/a が 0 方向・切痕浅い。代償性高拍出</td></tr>
+          <tr><td>出血性ショック</td><td>40</td><td>130</td><td>100</td><td>160</td><td>低前負荷＋代償性血管収縮 → RI 上昇・d/a 陰性化</td></tr>
+          <tr><td>心原性ショック</td><td>140</td><td>45</td><td>110</td><td>150</td><td>収縮力低下で CT 延長、後負荷上昇＋血管収縮</td></tr>
+          <tr><td>過大輸液</td><td>180</td><td>100</td><td>100</td><td>90</td><td>高前負荷で駆出延長。CT・SV 増大</td></tr>
+        </table>
+        <div class="callout co-teal">
+          <h3><span class="ic">◆</span> 注目ポイント</h3>
+          <p style="margin:0"><b>敗血症性ショック</b>と<b>出血性ショック</b>は同じ低血圧でも RI・d/a が逆方向に動きます（血管拡張 vs 代償性血管収縮）。同一被験者内の Δ で追えば、昇圧戦略（輸液 vs 血管収縮薬 vs 強心薬）の手がかりとして波形形態を活用できます。</p>
+        </div>
+      </section>
+
+      <!-- 5. LIMITS -->
+      <section id="limits">
+        <h2><span class="n">07</span>透明性と限界</h2>
+        <div class="callout co-ochre">
+          <h3><span class="ic">!</span> モデルの前提と適用限界</h3>
+          <ul class="tidy">
+            <li><b>PPG は末梢容積信号であり中枢動脈圧ではない。</b>SI・RI・各比は形態的代理指標で、絶対値較正はできない。<b>同一被験者内の相対変化（Δ）</b>として解釈すること。</li>
+            <li><b>検証済みの方向性</b>: 波形形態・b/a・d/a・SI・RI・重複切痕。これらはパラメータスイープで文献と一致を確認済み。</li>
+            <li><b>近似</b>: 高次波 c・e と合成指標 c/a・e/a・AGI。2成分モデルゆえ実波形細部と差異が生じ得る。中年域で AGI は非単調になり得る。</li>
+            <li><b>モデルベース推論</b>: 前負荷・心収縮力の PPG/SDPTG への影響（パルス輪郭・LVET・dP/dt 経由）。末梢容積波に直接の圧情報はない。</li>
+            <li><b>パルス輪郭法が破綻する状況</b>: 不整脈、大動脈弁逆流、IABP/ECMO、動脈ライン過減衰（damping）、急峻な血管トーヌス変化。これらでは反射波・前進波の前提が崩れる。</li>
+            <li><b>サンプリング</b>: 研究用 APG は高サンプリングを要する。臨床モニタの自動ゲイン/フィルタ処理済みプレチ（~100 Hz 級）は二次微分にとって境界的で、c 波など微細成分の再現は限定的。</li>
+          </ul>
+          <p style="margin-bottom:0">本ツールは<b>形態変化の直観を養う教材</b>であり、臨床判断・診断・モニタ較正の代替ではありません。</p>
+        </div>
+
+        <div class="callout co-teal">
+          <h3><span class="ic">◆</span> 実務メモ（一人麻酔科の視点）</h3>
+          <p>離島ソロ管理での実装は、<b>導入前の安定波形を1分間ベースライン記録</b>し、収縮期〜拡張期ピーク間隔と切痕の深さを基準に置くことから始めるのが現実的です。VitalDB 等の公開データやモニタのプレチ生波形が取得できれば、この解説の指標を Python で計算し、術中の Δ トレンドとして可視化できます。</p>
+          <p style="margin-bottom:0">キャリブレーションや MAP 式に依存しないタイミングベース指標（PPT・SI・切痕位置）は、振幅比指標より<b>動特性アーティファクトに堅牢</b>です。橈骨動脈ラインの square-wave テストで過減衰がないことを確認した上で、後期拡張期のみへのフィッティング・アンサンブル平均を併用すると、波形由来の血管トーヌス推定の信頼性が上がります。</p>
+        </div>
+      </section>
+
+      <!-- 6. REFERENCES -->
+      <section id="refs">
+        <h2><span class="n">08</span>参考文献</h2>
+        <h3>一次指標の確立・検証</h3>
+        <ol class="reflist">
+          <li>Takazawa K, Tanaka N, Fujita M, Matsuoka O, Saiki T, Aikawa M, Tamura S, Ibukiyama C. Assessment of vasoactive agents and vascular aging by the second derivative of photoplethysmogram waveform. <span class="j">Hypertension.</span> 1998;32(2):365-370. <a href="https://www.ahajournals.org/doi/10.1161/01.hyp.32.2.365" target="_blank">doi:10.1161/01.hyp.32.2.365</a> · PMID 9719069 <span class="doi">（d/a の直接大動脈圧 validation、血管作動薬応答）</span></li>
+          <li>Bortolotto LA, Blacher J, Kondo T, Takazawa K, Safar ME. Assessment of vascular aging and atherosclerosis in hypertensive subjects: second derivative of photoplethysmogram versus pulse wave velocity. <span class="j">Am J Hypertens.</span> 2000;13(2):165-171. <a href="https://academic.oup.com/ajh/article/13/2/165/190879" target="_blank">PMID 10701816</a> <span class="doi">（AGI の確立、cf-PWV との比較）</span></li>
+          <li>Millasseau SC, Kelly RP, Ritter JM, Chowienczyk PJ. Determination of age-related increases in large artery stiffness by digital pulse contour analysis. <span class="j">Clin Sci (Lond).</span> 2002;103(4):371-377. <a href="https://pubmed.ncbi.nlm.nih.gov/12241535/" target="_blank">PMID 12241535</a> · doi:10.1042/cs1030371 <span class="doi">（SI の確立、PWVcf との相関）</span></li>
+          <li>Chowienczyk PJ, Kelly RP, MacCallum H, Millasseau SC, Andersson TLG, Gosling RG, Ritter JM, Änggård EE. Photoplethysmographic assessment of pulse wave reflection: blunted response to endothelium-dependent beta2-adrenergic vasodilation in type II diabetes mellitus. <span class="j">J Am Coll Cardiol.</span> 1999;34(7):2007-2014. <a href="https://pubmed.ncbi.nlm.nih.gov/10588217/" target="_blank">PMID 10588217</a> · doi:10.1016/S0735-1097(99)00441-6 <span class="doi">（RI / IP_DVP の確立、内皮機能評価）</span></li>
+          <li>Imanaga I, Hara H, Koyanagi S, Tanaka K. Correlation between wave components of the second derivative of plethysmogram and arterial distensibility. <span class="j">Jpn Heart J.</span> 1998;39(6):775-784. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/?term=Imanaga+second+derivative+plethysmogram+arterial+distensibility" target="_blank">PubMed 検索</a></span> <span class="doi">（b/a と動脈伸展性）</span></li>
+          <li>Hashimoto J, et al. Stiffness index derived from digital volume pulse as a marker of target organ damage in untreated hypertension. <span class="j">Hypertens Res / 関連</span>. <a href="https://pubmed.ncbi.nlm.nih.gov/16126557/" target="_blank">PMID 16126557</a> <span class="doi">（SI_DVP 変法）</span></li>
+        </ol>
+
+        <h3>波形解析・指標総説</h3>
+        <ol class="reflist" start="7">
+          <li>Elgendi M. On the analysis of fingertip photoplethysmogram signals. <span class="j">Curr Cardiol Rev.</span> 2012;8(1):14-25. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3394104/" target="_blank">PMC3394104</a> · PMID 22845812 <span class="doi">（PPG 指標・SDPTG a–e の総説）</span></li>
+          <li>Allen J. Photoplethysmography and its application in clinical physiological measurement. <span class="j">Physiol Meas.</span> 2007;28(3):R1-R39. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/17322588/" target="_blank">PMID 17322588</a></span> <span class="doi">（PPG 総説）</span></li>
+          <li>Millasseau SC, Ritter JM, Takazawa K, Chowienczyk PJ. Contour analysis of the photoplethysmographic pulse measured at the finger. <span class="j">J Hypertens.</span> 2006;24(8):1449-1456. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/?term=Millasseau+contour+analysis+photoplethysmographic+pulse+finger" target="_blank">PubMed 検索</a></span> <span class="doi">（指尖 PPG 輪郭解析）</span></li>
+        </ol>
+
+        <h3>波形生成モデルの理論的基盤</h3>
+        <ol class="reflist" start="10">
+          <li>Rubins U. Finger and ear photoplethysmogram waveform analysis by fitting with Gaussians. <span class="j">Med Biol Eng Comput.</span> 2008;46(12):1271-1276. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/18642032/" target="_blank">PMID 18642032</a></span> <span class="doi">（多ガウス分解：成分合成の根拠）</span></li>
+          <li>Couceiro R, et al. Assessment of cardiovascular function from multi-Gaussian fitting of a finger photoplethysmogram. <span class="j">Physiol Meas.</span> 2015;36(9):1801-1825. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/26235207/" target="_blank">PMID 26235207</a></span> <span class="doi">（PPG からの LVET 推定）</span></li>
+          <li>Westerhof N, Lankhaar JW, Westerhof BE. The arterial Windkessel. <span class="j">Med Biol Eng Comput.</span> 2009;47(2):131-141. <span class="fallback"><a href="https://pubmed.ncbi.nlm.nih.gov/18543011/" target="_blank">PMID 18543011</a></span> <span class="doi">（Windkessel τ = RC、拡張期減衰）</span></li>
+          <li>反射波の早期帰還と増大の機序（Augmentation の生理）: <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4546304/" target="_blank">PMC4546304</a>。Moens–Korteweg 関係（PWV ∝ √E）: 標準血行動態理論。</li>
+        </ol>
+        <p class="fallback" style="margin-top:14px">URL が確認できない文献は PubMed 検索形式のフォールバックリンクを付与しています。各 PMID は <code>https://pubmed.ncbi.nlm.nih.gov/&lt;PMID&gt;/</code> で参照できます。本ドキュメントの指標方向は上記文献および本モデルのパラメータスイープ検証に基づきます。</p>
+      </section>
+
+      </main>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <p style="margin:0 0 8px"><b style="font-family:'Space Grotesk'">PPG / SDPTG 形態シミュレータ + 指標解説</b> <span class="mono" id="verLabel2"></span></p>
+    <p class="mono" style="margin:0 0 10px">更新方法: ファイルを差し替えて「アプリ再読み込み」、またはリモート版を設定する場合はソース内 <code>UPDATE_MANIFEST_URL</code> に自前ホストの <code>version.json</code>（{version,url,notes}）URLを指定 → 「更新を確認」。未設定・オフライン時はローカル版として動作します。シミュレータと指標解説を1ファイルに統合（バニラJS・Canvas・外部APIなし）でオフライン実行可能。</p>
+    <p style="margin:0">主要文献: Takazawa K, et al. <i>Hypertension</i> 1998;32:365 · Bortolotto LA, et al. <i>Am J Hypertens</i> 2000;13:165 · Millasseau SC, et al. <i>Clin Sci</i> 2002 · Chowienczyk PJ, et al. <i>J Am Coll Cardiol</i> 1999;34:2007 · Elgendi M. <i>Curr Cardiol Rev</i> 2012;8:14. — 詳細URLは「指標解説・参考文献」タブ §08 を参照。</p>
+  </div>
+</footer>
+
+<script>
+/* ============================================================
+   バージョン / 更新
+   ============================================================ */
+const APP_VERSION = "1.2.0";
+const BUILD_DATE  = "2026-06-29";
+document.getElementById('verLabel').textContent  = "v"+APP_VERSION+" · build "+BUILD_DATE;
+document.getElementById('verLabel2').textContent = "v"+APP_VERSION+" · build "+BUILD_DATE;
+
+/* ---- PWA: service worker 登録 + 手動更新（iOSホーム画面PWA対応） ---- */
+(function(){
+  const offBadge=document.getElementById('offBadge');
+  const updMsg=document.getElementById('updMsg');
+  const btnUpd=document.getElementById('btnUpdate');
+  let swReg=null, reloading=false;
+  function setMsg(t){ if(updMsg) updMsg.textContent=t||''; }
+  function showNewVer(){ if(btnUpd){ btnUpd.textContent='↻ 新しい版に更新'; } setMsg('新しい版があります'); }
+  function doReload(){ if(reloading) return; reloading=true; location.reload(); }
+  function hardRefresh(){ // キャッシュを消して確実に最新を取得（オンライン時）
+    if(reloading) return; reloading=true;
+    const go=()=>location.reload();
+    if(window.caches){ caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).then(go,go); } else go();
+  }
+
+  if('serviceWorker' in navigator){
+    // 新SWが有効化されたら自動で1回だけリロード。初回登録では無視。
+    let hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(!hadController){ hadController=true; return; }
+      doReload();
+    });
+    window.addEventListener('load',()=>{
+      navigator.serviceWorker.register('sw.js').then(reg=>{
+        swReg=reg;
+        if(offBadge) offBadge.textContent='✓ オフライン対応';
+        reg.addEventListener('updatefound',()=>{
+          const nw=reg.installing; if(!nw) return;
+          nw.addEventListener('statechange',()=>{
+            if(nw.state==='installed' && navigator.serviceWorker.controller) showNewVer();
+          });
+        });
+        if(navigator.onLine){ reg.update().catch(()=>{}); } // 起動時に静かに更新チェック
+      }).catch(()=>{ if(offBadge) offBadge.textContent=''; });
+    });
+  } else { if(offBadge) offBadge.textContent=''; }
+
+  // 「更新を確認」ボタン
+  btnUpd.addEventListener('click',()=>{
+    if(!('serviceWorker' in navigator)){ hardRefresh(); return; }
+    if(!navigator.onLine){ setMsg('オフライン：電波に接続してから更新してください'); return; }
+    setMsg('確認中…');
+    if(swReg && swReg.update){
+      swReg.update().then(()=>{
+        // 新版があれば updatefound→activate→controllerchange で自動リロード。
+        // 切り替わらなければ（＝既に最新）一定時間後に強制リフレッシュ。
+        setTimeout(()=>{ if(!reloading){ setMsg('最新版です'); hardRefresh(); } }, 1500);
+      }).catch(hardRefresh);
+    } else { hardRefresh(); }
+  });
+})();
+document.getElementById('btnReload').addEventListener('click',()=>location.reload());
+
+/* ============================================================
+   波形生成モデル（検証済み・本番版を移植）
+   前進波 + 単一反射波 の対数正規2成分合成
+   ============================================================ */
+const PPGSIM = (function(){
+  const T = 0.9;
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function LN(t,A,tp,w){ if(t<=0)return 0; const z=Math.log(t/tp); return A*Math.exp(-(z*z)/(2*w*w)); }
+  function smooth(a,k){if(k<=0)return a.slice();const n=a.length,o=new Array(n);for(let i=0;i<n;i++){let s=0,c=0;for(let j=-k;j<=k;j++){const x=i+j;if(x>=0&&x<n){s+=a[x];c++;}}o[i]=s/c;}return o;}
+  function der(y,dt){const n=y.length,d=new Array(n).fill(0);for(let i=1;i<n-1;i++)d[i]=(y[i+1]-y[i-1])/(2*dt);d[0]=d[1];d[n-1]=d[n-2];return d;}
+  function argmax(y,lo,hi){lo=Math.max(0,lo);hi=Math.min(y.length,hi);let bi=lo,bv=-Infinity;for(let i=lo;i<hi;i++)if(y[i]>bv){bv=y[i];bi=i;}return bi;}
+  function argmin(y,lo,hi){lo=Math.max(0,lo);hi=Math.min(y.length,hi);let bi=lo,bv=Infinity;for(let i=lo;i<hi;i++)if(y[i]<bv){bv=y[i];bi=i;}return bi;}
+  function locMax(y,lo,hi){lo=Math.max(1,lo);hi=Math.min(y.length-1,hi);const o=[];for(let i=lo;i<hi;i++)if(y[i]>y[i-1]&&y[i]>=y[i+1])o.push(i);return o;}
+  function locMin(y,lo,hi){lo=Math.max(1,lo);hi=Math.min(y.length-1,hi);const o=[];for(let i=lo;i<hi;i++)if(y[i]<y[i-1]&&y[i]<=y[i+1])o.push(i);return o;}
+  function localExtrema(y,lo,hi){lo=Math.max(1,lo);hi=Math.min(y.length-1,hi);const ex=[];for(let i=lo;i<hi;i++){if(y[i]>y[i-1]&&y[i]>=y[i+1])ex.push({i,type:'max',v:y[i]});else if(y[i]<y[i-1]&&y[i]<=y[i+1])ex.push({i,type:'min',v:y[i]});}return ex;}
+
+  const K = { tpP0:0.170, wP0:0.42, tR0:0.440, tRexp:0.62, tRmin:0.250, tRmax:0.620, wR:0.200, AR:0.55 };
+
+  function derive(p,c,s,v){
+    const preloadGain=1+0.50*Math.tanh(1.3*(p-1));
+    const SV=preloadGain*(0.55+0.45*c);
+    const crestMult=clamp(1-0.24*(c-1)+0.07*(p-1),0.55,1.5);
+    const wPmult=clamp(1-0.16*(c-1)+0.10*(p-1),0.6,1.5);
+    const lvet=clamp(1-0.15*(c-1)+0.12*(p-1)-0.06*(v-1),0.6,1.4);
+    const pwv=Math.sqrt(s);
+    const reflMag=(0.45+0.55*v)*(0.70+0.30*s);
+    const Ap=SV*(0.85+0.15*c);
+    const tpP=K.tpP0*crestMult, wP=K.wP0*wPmult;
+    const tR=clamp((K.tR0+0.05*(lvet-1))/Math.pow(s,K.tRexp),K.tRmin,K.tRmax);
+    const AR=Ap*K.AR*reflMag, wR=K.wR;
+    return {Ap,tpP,wP,AR,tR,wR,_:{SV,pwv,reflMag,lvet,preloadGain,tR}};
+  }
+  function synth(P,N){const dt=T/N,t=new Array(N),y=new Array(N);
+    for(let i=0;i<N;i++){const tt=i*dt;t[i]=tt;y[i]=LN(tt,P.Ap,P.tpP,P.wP)+LN(tt,P.AR,P.tR,P.wR);}
+    const y0=y[0];for(let i=0;i<N;i++)y[i]-=y0;return {t,y,dt};}
+
+  function labelABCDE(d2,N){
+    const out={a:-1,b:-1,c:-1,d:-1,e:-1};
+    const aIdx=argmax(d2,Math.floor(0.02*N),Math.floor(0.16*N)); out.a=aIdx;
+    const aMag=Math.abs(d2[aIdx])||1;
+    const bIdx=argmin(d2,aIdx+1,Math.floor(0.34*N)); out.b=bIdx;
+    const prom=0.010*aMag;
+    const ex=localExtrema(d2,bIdx+1,Math.floor(0.82*N));
+    const filt=[];
+    for(let q=0;q<ex.length;q++){const e=ex[q];
+      if(filt.length===0){ if(Math.abs(e.v-d2[bIdx])>=prom) filt.push(e); }
+      else { if(Math.abs(e.v-filt[filt.length-1].v)>=prom) filt.push(e); }
+    }
+    const seq=['max','min','max'],keys=['c','d','e']; let k=0;
+    for(let q=0;q<3;q++){while(k<filt.length&&filt[k].type!==seq[q])k++; if(k<filt.length){out[keys[q]]=filt[k].i;k++;}}
+    return out;
+  }
+
+  function simulate(prePct,conPct,stiPct,tonPct,height,N){
+    height=height||1.65;N=N||2400;
+    const P=derive(prePct/100,conPct/100,stiPct/100,tonPct/100);
+    const {t,y,dt}=synth(P,N);
+    const ys=smooth(y,1);
+    const d1=smooth(der(ys,dt),2);
+    const d2=smooth(der(d1,dt),2);
+    const foot=0;
+    const gMaxI=argmax(ys,Math.floor(0.02*N),Math.floor(0.45*N));
+    const gMaxV=ys[gMaxI];
+    const sysMaxAll=locMax(ys,Math.floor(0.03*N),Math.floor(0.42*N)).filter(i=>ys[i]>0.40*gMaxV);
+    const sysIdx = sysMaxAll.length? sysMaxAll[0] : gMaxI;
+    const xSys=ys[sysIdx]-foot;
+    const minPromN=0.012*xSys;
+    let notchIdx=-1,diaIdx=-1;
+    const mins=locMin(ys,sysIdx+2,Math.floor(0.86*N));
+    for(const mi of mins){ const depth=ys[sysIdx]-ys[mi]; if(depth>=minPromN){ notchIdx=mi; break; } }
+    if(notchIdx>0){
+      const maxs=locMax(ys,notchIdx+1,Math.floor(0.90*N));
+      for(const xi of maxs){ const rise=ys[xi]-ys[notchIdx]; if(rise>=minPromN){ diaIdx=xi; break; } }
+    }
+    const dTdia = diaIdx>0? t[diaIdx]-t[sysIdx] : NaN;
+    const classC = (diaIdx>0 && dTdia>=0.10 && dTdia<=0.52);
+    const L=labelABCDE(d2,N);
+    const reflIdx = classC? diaIdx : -1;
+    const xRefl = classC? ys[reflIdx]-foot : NaN;
+    const dT = classC? dTdia : NaN;
+    const CT=t[sysIdx]*1000;
+    const PPT= classC? dT*1000 : NaN;
+    const RI = classC? 100*xRefl/xSys : NaN;
+    const SI = (classC&&dT>0)? height/dT : NaN;
+    const xNotch= notchIdx>0? ys[notchIdx]-foot : NaN;
+    const DicroticIdx=isNaN(xNotch)?NaN:100*xNotch/xSys;
+    let AIp=0, p1=-1,p2=-1;
+    const sysHumps=locMax(ys,Math.floor(0.03*N),Math.floor(0.34*N)).filter(i=>ys[i]>0.30*gMaxV);
+    if(sysHumps.length>=2){ p1=sysHumps[0]; p2=sysHumps[sysHumps.length-1]; AIp=100*(ys[p2]-ys[p1])/(ys[p1]-foot); }
+    if(sysHumps.length<2){
+      const dInSys = (L.d>sysIdx && t[L.d]<=t[sysIdx]+0.16)? L.d : -1;
+      if(dInSys>0){ AIp=100*(ys[dInSys]-ys[sysIdx])/(xSys); }
+      else AIp=0;
+    }
+    const g=k=>L[k]>0?d2[L[k]]:NaN;
+    const a=g('a'),b=g('b'),cc=g('c'),dd=g('d'),e=g('e');
+    const aSafe=(Math.abs(a)>1e-6)?a:NaN;
+    const ba=b/aSafe,ca=cc/aSafe,da=dd/aSafe,ea=e/aSafe;
+    const AGI=(b-cc-dd-e)/aSafe;
+    return {meta:P._,t,y:ys,d1,d2,dt,N,P,classC,
+      fid:{foot,sysIdx,notchIdx,diaIdx,reflIdx,p1,p2,...L},
+      raw:{xSys,xRefl,xNotch,CT,PPT,RI,SI,AIp,DicroticIdx},
+      sd:{a,b,c:cc,d:dd,e,ba,ca,da,ea,AGI}};
+  }
+  return {simulate,derive,K};
+})();
+
+/* ============================================================
+   状態 / プリセット
+   ============================================================ */
+const N_CANVAS = 1000;
+const state = {pre:100,con:100,sti:100,ton:100,ht:1.65,showD1:false};
+const PRESETS = [
+  {name:"若年健常", v:[100,100,70,90]},
+  {name:"高齢・動脈硬化", v:[100,100,170,120]},
+  {name:"敗血症性ショック(血管拡張)", v:[70,120,90,45]},
+  {name:"出血性ショック", v:[40,130,100,160]},
+  {name:"心原性ショック", v:[140,45,110,150]},
+  {name:"過大輸液", v:[180,100,100,90]},
+];
+let BASE = null; // ベースライン(全100%)を身長込みで計算
+
+/* ============================================================
+   指標メタ（短い説明 + 単位 + 詳細誘導）
+   ============================================================ */
+const RAW_META = [
+  {key:"CT", name:"CT", unit:"ms", fmt:v=>v.toFixed(0), dir:"lower",
+   tip:"Crest Time（駆出開始〜収縮期ピーク時間）。心収縮力↑で短縮、後負荷↑で延長。"},
+  {key:"PPT", name:"PPT", unit:"ms", fmt:v=>v.toFixed(0), dir:"info",
+   tip:"収縮期ピーク〜拡張期(反射)ピーク間隔。SI の分母。スティフネス↑で短縮（反射が早く戻る）。"},
+  {key:"RI", name:"RI", unit:"%", fmt:v=>v.toFixed(1), dir:"info",
+   tip:"Reflection Index = 100 × 拡張期ピーク高 / 収縮期ピーク高。小動脈トーヌスを反映。血管収縮で上昇。"},
+  {key:"SI", name:"SI", unit:"m/s", fmt:v=>v.toFixed(2), dir:"info",
+   tip:"Stiffness Index = 身長 / PPT。大動脈 PWV と相関。加齢・動脈硬化で上昇（若年4–6→高齢10+）。"},
+  {key:"AIp", name:"AIp", unit:"%", fmt:v=>v.toFixed(1), dir:"info", sec:true,
+   tip:"PPG Augmentation Index。後期収縮期ショルダーの増大度。反射波が収縮期に侵入すると上昇。"},
+  {key:"DicroticIdx", name:"切痕指数", unit:"%", fmt:v=>v.toFixed(1), dir:"info",
+   tip:"重複切痕の相対高（切痕高/収縮期高）。血管拡張で深く（低値）、収縮で浅く（高値）。"},
+];
+const SD_META = [
+  {key:"ba", name:"b/a", fmt:v=>v.toFixed(3), dir:"info",
+   tip:"加速度脈波の代表指標。加齢・スティフネス↑で増大（より0方向/陽性化）。動脈伸展性と相関。"},
+  {key:"da", name:"d/a", fmt:v=>v.toFixed(3), dir:"info",
+   tip:"後期収縮期成分。血管収縮・後負荷↑・反射↑でより陰性化。大動脈 AIx と相関(r≈0.8)。直接圧validation有り。"},
+  {key:"ca", name:"c/a", fmt:v=>v.toFixed(3), dir:"info", sec:true,
+   tip:"参考指標。加齢で低下傾向。2成分モデルでは近似。"},
+  {key:"ea", name:"e/a", fmt:v=>v.toFixed(3), dir:"info", sec:true,
+   tip:"参考指標。拡張期成分。Class A（反射が収縮期へ侵入）では消失し計測不能。"},
+  {key:"AGI", name:"AGI", fmt:v=>v.toFixed(3), dir:"info", sec:true,
+   tip:"Aging Index = (b−c−d−e)/a。血管加齢で0方向へ増大。合成指標のため近似。"},
+];
+
+/* ============================================================
+   DOM 構築
+   ============================================================ */
+function buildPresets(){
+  const box=document.getElementById('presets');
+  PRESETS.forEach(p=>{
+    const b=document.createElement('button');
+    b.textContent=p.name;
+    b.addEventListener('click',()=>{ setParams(p.v[0],p.v[1],p.v[2],p.v[3]); });
+    box.appendChild(b);
+  });
+}
+function cardHTML(m){
+  const cls = m.sec? "card sec":"card";
+  return `<div class="${cls}" data-card="${m.key}">
+    <div class="k tipwrap">${m.name}<span class="q">?</span>
+      <span class="tip">${m.tip}<span class="tip-foot">詳細・数式・文献は「指標解説」タブ参照</span></span></div>
+    <div class="v"><span class="vv">—</span><span class="unit">${m.unit||""}</span></div>
+    <div class="d flat"><span class="darrow">→</span><span class="dval"></span></div>
+  </div>`;
+}
+function buildCards(){
+  document.getElementById('rawCards').innerHTML = RAW_META.map(cardHTML).join('');
+  document.getElementById('sdCards').innerHTML  = SD_META.map(cardHTML).join('');
+  document.getElementById('abRow').innerHTML = ['a','b','c','d','e'].map(k=>
+    `<div class="ab"><b>${k}</b><span data-ab="${k}">—</span></div>`).join('');
+}
+
+/* スライダー結線 */
+document.querySelectorAll('.ctl').forEach(ctl=>{
+  const key=ctl.dataset.p, range=ctl.querySelector('input[type=range]'), num=ctl.querySelector('.num');
+  range.addEventListener('input',()=>{ state[key]=+range.value; num.textContent=range.value; render(); });
+});
+document.getElementById('ht').addEventListener('input',e=>{ state.ht=+e.target.value||1.65; computeBase(); render(); });
+
+function setParams(pre,con,sti,ton){
+  state.pre=pre;state.con=con;state.sti=sti;state.ton=ton;
+  document.querySelectorAll('.ctl').forEach(ctl=>{
+    const k=ctl.dataset.p, r=ctl.querySelector('input[type=range]'), n=ctl.querySelector('.num');
+    r.value=state[k]; n.textContent=state[k];
+  });
+  render();
+}
+document.getElementById('btnReset').addEventListener('click',()=>setParams(100,100,100,100));
+document.getElementById('tD1').addEventListener('change',e=>{
+  state.showD1=e.target.checked;
+  document.getElementById('d1box').style.display = state.showD1? 'block':'none';
+  render();
+});
+
+function computeBase(){ BASE = PPGSIM.simulate(100,100,100,100,state.ht,N_CANVAS); }
+
+/* ============================================================
+   Canvas 描画
+   ============================================================ */
+function setupCanvas(cv,h){
+  const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth||cv.parentElement.clientWidth;
+  cv.width=w*dpr; cv.height=h*dpr;
+  cv.style.height=h+'px';
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+function drawGrid(ctx,w,h){
+  ctx.fillStyle='#08130f'; ctx.fillRect(0,0,w,h);
+  ctx.lineWidth=1;
+  ctx.strokeStyle='#13302a';
+  for(let x=0;x<=w;x+=w/10){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for(let y=0;y<=h;y+=h/4){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+}
+function plot(ctx,w,h,arr,color,pad){
+  pad=pad||{t:14,b:14,l:10,r:10};
+  let mn=Infinity,mx=-Infinity;
+  for(const v of arr){if(v<mn)mn=v;if(v>mx)mx=v;}
+  if(mx-mn<1e-9)mx=mn+1;
+  const rng=mx-mn, pw=w-pad.l-pad.r, ph=h-pad.t-pad.b;
+  const X=i=>pad.l+pw*i/(arr.length-1);
+  const Y=v=>pad.t+ph*(1-(v-mn)/rng);
+  ctx.lineWidth=2.1; ctx.strokeStyle=color; ctx.lineJoin='round';
+  ctx.shadowColor=color; ctx.shadowBlur=7;
+  ctx.beginPath();
+  for(let i=0;i<arr.length;i++){const x=X(i),y=Y(arr[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.stroke(); ctx.shadowBlur=0;
+  return {X,Y,mn,mx};
+}
+function marker(ctx,x,y,color,label,above){
+  ctx.fillStyle=color; ctx.strokeStyle='#08130f'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(x,y,4.5,0,7); ctx.fill(); ctx.stroke();
+  if(label){
+    ctx.font='600 11px "IBM Plex Mono",monospace';
+    ctx.fillStyle=color; ctx.textAlign='center';
+    ctx.fillText(label,x, above? y-9 : y+16);
+  }
+}
+function zeroLine(ctx,w,map){
+  if(map.mn<0&&map.mx>0){
+    const y=map.Y(0);
+    ctx.strokeStyle='rgba(159,199,189,.35)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function render(){
+  if(!BASE) computeBase();
+  const R = PPGSIM.simulate(state.pre,state.con,state.sti,state.ton,state.ht,N_CANVAS);
+
+  /* Class pill */
+  const pill=document.getElementById('classPill');
+  if(R.classC){ pill.textContent='Class C — 拡張期ピーク有'; pill.className='classpill classC'; }
+  else { pill.textContent='Class A — 拡張期ピーク消失（SI/RI 計測不能）'; pill.className='classpill classA'; }
+
+  /* RAW canvas */
+  {
+    const cv=document.getElementById('cRaw'); const {ctx,w,h}=setupCanvas(cv,210);
+    drawGrid(ctx,w,h);
+    const map=plot(ctx,w,h,R.y,getCSS('--ppg'));
+    const f=R.fid;
+    if(f.sysIdx>0) marker(ctx,map.X(f.sysIdx),map.Y(R.y[f.sysIdx]),getCSS('--mk-sys'),'収縮期',true);
+    if(f.notchIdx>0) marker(ctx,map.X(f.notchIdx),map.Y(R.y[f.notchIdx]),getCSS('--mk-notch'),'切痕',false);
+    if(f.diaIdx>0) marker(ctx,map.X(f.diaIdx),map.Y(R.y[f.diaIdx]),getCSS('--mk-dia'),'拡張期',true);
+  }
+  /* D1 canvas (optional) */
+  if(state.showD1){
+    const cv=document.getElementById('cD1'); const {ctx,w,h}=setupCanvas(cv,150);
+    drawGrid(ctx,w,h);
+    const map=plot(ctx,w,h,R.d1,getCSS('--d1')); zeroLine(ctx,w,map);
+  }
+  /* D2 canvas */
+  {
+    const cv=document.getElementById('cD2'); const {ctx,w,h}=setupCanvas(cv,200);
+    drawGrid(ctx,w,h);
+    const map=plot(ctx,w,h,R.d2,getCSS('--d2')); zeroLine(ctx,w,map);
+    const f=R.fid; const lab={a:'a',b:'b',c:'c',d:'d',e:'e'};
+    ['a','b','c','d','e'].forEach(k=>{
+      const idx=f[k];
+      if(idx>0){ const above = (k==='a'||k==='c'||k==='e');
+        marker(ctx,map.X(idx),map.Y(R.d2[idx]),'#fde68a',lab[k],above); }
+    });
+  }
+
+  updateReadouts(R);
+}
+
+/* ============================================================
+   読み出し更新 + Δ矢印
+   ============================================================ */
+function deltaClass(cur,base,m){
+  if(!isFinite(cur)||!isFinite(base)) return {cls:'flat',arr:'—',txt:''};
+  const diff=cur-base;
+  const denom=Math.max(Math.abs(base),1e-6);
+  const rel=Math.abs(diff)/denom;
+  const eps = m.unit==='ms'? 2 : (m.unit==='%'?0.5:0.01);
+  if(Math.abs(diff)<eps || rel<0.012) return {cls:'flat',arr:'→',txt:fmtDiff(diff,m)};
+  return diff>0? {cls:'up',arr:'▲',txt:fmtDiff(diff,m)} : {cls:'down',arr:'▼',txt:fmtDiff(diff,m)};
+}
+function fmtDiff(d,m){const s=d>0?'+':'';const p=(m.unit==='ms')?d.toFixed(0):(m.unit==='%'?d.toFixed(1):d.toFixed(3));return s+p+(m.unit||'');}
+function setCard(scope,m,cur,base){
+  const card=document.querySelector(`#${scope} [data-card="${m.key}"]`); if(!card)return;
+  const vv=card.querySelector('.vv'), dEl=card.querySelector('.d'), arr=card.querySelector('.darrow'), dval=card.querySelector('.dval');
+  vv.textContent = isFinite(cur)? m.fmt(cur) : '計測不能';
+  const dc=deltaClass(cur,base,m);
+  dEl.className='d '+dc.cls; arr.textContent=dc.arr; dval.textContent=dc.txt? ('  '+dc.txt):'';
+}
+function updateReadouts(R){
+  RAW_META.forEach(m=> setCard('rawCards',m,R.raw[m.key],BASE.raw[m.key]) );
+  SD_META.forEach(m=> setCard('sdCards',m,R.sd[m.key],BASE.sd[m.key]) );
+  ['a','b','c','d','e'].forEach(k=>{
+    const el=document.querySelector(`[data-ab="${k}"]`);
+    const v=R.sd[k]; el.textContent = isFinite(v)? v.toFixed(3):'—';
+  });
+}
+
+/* ============================================================
+   ユーティリティ
+   ============================================================ */
+function getCSS(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim();}
+
+/* ============================================================
+   ヒーロー アニメーション PPG
+   ============================================================ */
+function heroAnim(){
+  const cv=document.getElementById('heroCanvas');
+  function size(){const dpr=window.devicePixelRatio||1;cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;
+    const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return c;}
+  let ctx=size();
+  const base=PPGSIM.simulate(100,100,80,95,1.65,400);
+  const yv=base.y, n=yv.length; let mn=Math.min(...yv),mx=Math.max(...yv),rng=mx-mn||1;
+  let ph=0;
+  function frame(){
+    const w=cv.clientWidth,h=cv.clientHeight; ctx.clearRect(0,0,w,h);
+    ctx.lineWidth=2; ctx.strokeStyle=getCSS('--teal-bright'); ctx.globalAlpha=.9;
+    ctx.lineJoin='round'; ctx.beginPath();
+    const beats=3, span=w/beats;
+    for(let x=0;x<=w;x+=2){
+      const u=((x/span)+ph)%1; const idx=Math.floor(u*n);
+      const v=yv[Math.min(n-1,idx)];
+      const y=h*0.62 - (v-mn)/rng*h*0.4;
+      x?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.stroke(); ctx.globalAlpha=1;
+    ph=(ph+0.0016)%1; requestAnimationFrame(frame);
+  }
+  frame();
+  window.addEventListener('resize',()=>{ctx=size();});
+}
+
+/* ============================================================
+   タブ切替（シミュレータ / 指標解説）
+   ============================================================ */
+function showView(which){
+  const isSim = which==='sim';
+  document.getElementById('viewSim').classList.toggle('active',isSim);
+  document.getElementById('viewDoc').classList.toggle('active',!isSim);
+  const ts=document.getElementById('tabSim'), td=document.getElementById('tabDoc');
+  ts.classList.toggle('active',isSim); td.classList.toggle('active',!isSim);
+  ts.setAttribute('aria-selected',isSim); td.setAttribute('aria-selected',!isSim);
+  if(isSim){ resizeAll(); }       // 非表示中はcanvas幅0のため、表示時に再描画
+  window.scrollTo({top:0,behavior:'instant' in window? 'instant':'auto'});
+}
+document.getElementById('tabSim').addEventListener('click',()=>showView('sim'));
+document.getElementById('tabDoc').addEventListener('click',()=>showView('doc'));
+
+/* ============================================================
+   init
+   ============================================================ */
+function resizeAll(){ computeBase(); render(); }
+window.addEventListener('resize',()=>{ clearTimeout(window._rt); window._rt=setTimeout(resizeAll,120); });
+window.addEventListener('load',()=>{
+  buildPresets(); buildCards(); computeBase(); render(); heroAnim();
+});
+
+/* ============================================================
+   指標解説 — TOC scrollspy
+   ============================================================ */
+(function(){
+  const links=[...document.querySelectorAll('#toc a')];
+  const map=new Map();
+  links.forEach(a=>{const id=a.getAttribute('href').slice(1);const el=document.getElementById(id);if(el)map.set(el,a);});
+  const targets=[...map.keys()];
+  function spy(){
+    if(!document.getElementById('viewDoc').classList.contains('active')) return;
+    let cur=null;const y=window.scrollY+120;
+    for(const el of targets){ if(el.offsetTop<=y) cur=el; }
+    links.forEach(a=>a.classList.remove('active'));
+    if(cur&&map.get(cur)) map.get(cur).classList.add('active');
+  }
+  window.addEventListener('scroll',spy,{passive:true});
+  window.addEventListener('load',spy);
+})();
+</script>
+</body>
+</html>
