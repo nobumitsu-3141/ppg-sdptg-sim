@@ -1,7 +1,7 @@
 /* PPG / SDPTG 形態シミュレータ — Service Worker
    完全オフライン: アプリ一式をキャッシュし、電波がなくても起動できるようにする。
    アプリを更新したら CACHE のバージョン文字列を上げること（古いキャッシュは自動削除）。 */
-const CACHE = 'ppg-sdptg-v1.2.0';
+const CACHE = 'ppg-sdptg-v1.2.1';
 const ASSETS = [
   './',
   './index.html',
@@ -21,7 +21,7 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { if (k !== CACHE) return caches.delete(k); }));
+      return Promise.all(keys.map(function (k) { if (k.startsWith('ppg-sdptg-') && k !== CACHE) return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
